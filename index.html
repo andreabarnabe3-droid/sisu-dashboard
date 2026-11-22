@@ -1002,7 +1002,7 @@ function renderAll() { renderGear(); indexByDay(); renderCountdown(); renderZone
 // Corsa: nel 70.3 si corre ~10% più lenti del passo soglia (8–12%); la potenza di corsa scala con la velocità.
 const REF_BIKE = { s: 10242, np: 170 }, BIKE_IF = [0.80, 0.82, 0.85], RUN_F = [1.08, 1.10, 1.12];
 // Target best 5h00: scenario fisso (somma 18000 s). Worst = tempi in settings.race (5h30).
-const RACE_BEST = { swim_s: 2100, t1_s: 240, bike_s: 9600, t2_s: 150, run_s: 5910, goal_s: 18000 };
+const RACE_BEST = { swim_s: 2100, t1_s: 360, bike_s: 9420, t2_s: 210, run_s: 5910, goal_s: 18000 };
 function raceTargets(rr) {
   const r = rr || state.settings.race, st = state.settings, t = {};
   const np = REF_BIKE.np * Math.pow(REF_BIKE.s / r.bike_s, 2.5);
@@ -1031,7 +1031,7 @@ function updateTargets() {
   const how = $("tgtHow");
   if (how) how.innerHTML = `<p><b>Bici (${hm(r.bike_s)} sui 90 km):</b> parto dalla tua staffetta 2026 sullo stesso percorso, 2:50:42 a NP 170 W. Per ${hm(r.bike_s)} servono circa <b>${Math.round(t.np)} W di NP</b>. Per correre bene dopo, nel 70.3 si pedala all'80–85% dell'FTP, quindi FTP tra ${Math.round(t.ftpLo)} e ${Math.round(t.ftpHi)} W (target ${Math.round(t.ftp)} W all'82%). Vento e caldo del giorno possono spostare il risultato.</p>
     <p><b>Corsa (${hms(r.run_s, true)}, ${hms(t.racePace)}/km):</b> dopo 90 km di bici si corre in media l'8–12% più lenti del passo soglia, quindi serve un passo soglia tra ${hms(t.paceLo)} e ${hms(t.paceHi)}/km (target ${hms(t.pace)}). La CP target scala allo stesso modo.</p>
-    <p><b>Target best 5h00</b> (scenario fisso: nuoto ${hm(RACE_BEST.swim_s)}, bici ${hm(RACE_BEST.bike_s)}, corsa ${hms(RACE_BEST.run_s, true)}, T1 4:00, T2 2:30): bici a circa <b>${Math.round(tb.np)} W di NP</b> → FTP ${Math.round(tb.ftp)} W all'82%; corsa a ${hms(tb.racePace)}/km → passo soglia ${hms(tb.pace)}/km. Stesso metodo del worst.</p>
+    <p><b>Target best 5h00</b> (scenario fisso: nuoto ${hm(RACE_BEST.swim_s)}, bici ${hm(RACE_BEST.bike_s)}, corsa ${hms(RACE_BEST.run_s, true)}, T1 6:00, T2 3:30): bici a circa <b>${Math.round(tb.np)} W di NP</b> → FTP ${Math.round(tb.ftp)} W all'82%; corsa a ${hms(tb.racePace)}/km → passo soglia ${hms(tb.pace)}/km. Stesso metodo del worst.</p>
     <p>Il worst si aggiorna se cambi i tempi nella sezione Obiettivo; il best è fisso nel codice (<code>RACE_BEST</code>).</p>`;
 }
 
