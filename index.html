@@ -363,7 +363,8 @@ button.item .more{display:block;font-size:11px;color:var(--accent);margin-top:2p
         <span class="eyebrow" id="raceDate">30 mag 2027</span>
       </div>
       <div class="bars">
-        <div class="bar-row"><span class="bar-lbl">Target</span><div class="split-bar" id="splitBar" aria-hidden="true"></div><span class="bar-tot num" id="barTot">–</span></div>
+        <div class="bar-row"><span class="bar-lbl">Worst</span><div class="split-bar" id="splitBar" aria-hidden="true"></div><span class="bar-tot num" id="barTot">–</span></div>
+        <div class="bar-row"><span class="bar-lbl">Best</span><div class="split-bar" id="splitBarBest" aria-hidden="true"></div><span class="bar-tot num" id="barTotBest">–</span></div>
         <div class="bar-row"><span class="bar-lbl">Oggi</span><div class="split-bar" id="splitBarNow" aria-hidden="true"></div><span class="bar-tot num" id="barTotNow">–</span></div>
         <div class="now-legs" id="nowLegs"></div>
       </div>
@@ -527,7 +528,7 @@ function renderZones() {
       <div class="row"><input id="in_${k}" data-k="${k}" ${isPace ? `type="text" inputmode="numeric" style="width:4.6ch" placeholder="m:ss"` : `type="number" inputmode="numeric" min="30" max="700" placeholder="—"`} value="${shown}"><span class="unit">${unit}</span></div>
       <span class="hint">${esc(lastTxt)}</span>
       <div class="tgt" id="tgt_${k}"></div></div>`;
-  }).join("") + `<details class="tgt-how"><summary>Come sono calcolati i target 5h30</summary><div id="tgtHow"></div></details>`;
+  }).join("") + `<details class="tgt-how"><summary>Come sono calcolati i target worst 5h30 e best 5h00</summary><div id="tgtHow"></div></details>`;
   $("thrFields").querySelectorAll("input").forEach(inp => inp.addEventListener("input", () => {
     let n;
     if (inp.dataset.k === "pace_run") { n = inp.value.trim() === "" ? null : parseTime(inp.value); inp.style.color = inp.value && n == null ? "var(--bad)" : ""; if (inp.value && n == null) return; }
@@ -594,13 +595,16 @@ function renderRaceTotals() {
   const tot = parts.reduce((a, [k]) => a + (r[k] || 0), 0);
   const now = projectionNow();
   const totNow = now.ok ? parts.reduce((a, [k]) => a + (now[k] || 0), 0) : null;
-  const scale = Math.max(tot, totNow || 0);
+  const totBest = parts.reduce((a, [k]) => a + (RACE_BEST[k] || 0), 0);
+  const scale = Math.max(tot, totNow || 0, totBest);
   const bar = src => parts.map(([k, c, lbl]) => {
     const w = (src[k] / scale * 100);
     return `<div class="${c ? "" : "t"}" style="flex:0 0 calc(${w.toFixed(2)}% - 2px);${c ? `background:${c}` : ""}" title="${lbl} ${hms(src[k], true)}">${c && w > 6 ? `<span${w < 12 ? ' style="font-size:12px"' : ""}>${hm(src[k])}</span>` : ""}</div>`;
   }).join("");
   $("splitBar").innerHTML = bar(r);
   $("barTot").textContent = hm(tot);
+  $("splitBarBest").innerHTML = bar(RACE_BEST);
+  $("barTotBest").textContent = hm(totBest);
   if (now.ok) {
     $("splitBarNow").innerHTML = bar(now);
     const dn = totNow - (r.goal_s || GOAL_DEFAULT);
@@ -997,8 +1001,10 @@ function renderAll() { renderGear(); indexByDay(); renderCountdown(); renderZone
 // Bici: riferimento reale = staffetta Alghero 2026, 2:50:42 a NP 170 W. Potenza ~ velocità^2,5 sul percorso misto.
 // Corsa: nel 70.3 si corre ~10% più lenti del passo soglia (8–12%); la potenza di corsa scala con la velocità.
 const REF_BIKE = { s: 10242, np: 170 }, BIKE_IF = [0.80, 0.82, 0.85], RUN_F = [1.08, 1.10, 1.12];
-function raceTargets() {
-  const r = state.settings.race, st = state.settings, t = {};
+// Target best 5h00: scenario fisso (somma 18000 s). Worst = tempi in settings.race (5h30).
+const RACE_BEST = { swim_s: 2100, t1_s: 240, bike_s: 9600, t2_s: 150, run_s: 5910, goal_s: 18000 };
+function raceTargets(rr) {
+  const r = rr || state.settings.race, st = state.settings, t = {};
   const np = REF_BIKE.np * Math.pow(REF_BIKE.s / r.bike_s, 2.5);
   t.np = np; t.ftp = np / BIKE_IF[1]; t.ftpLo = np / BIKE_IF[2]; t.ftpHi = np / BIKE_IF[0];
   if (st.ftp_bike > 0) t.bikeProj = REF_BIKE.s * Math.pow(REF_BIKE.np / (st.ftp_bike * BIKE_IF[1]), 1 / 2.5);
@@ -1013,18 +1019,20 @@ function gapPill(diff, fmt, better) {
   return `<span class="pill ${ok ? "ok" : "bad"}">${ok ? "raggiunto" : "mancano " + fmt(Math.abs(diff))}</span>`;
 }
 function updateTargets() {
-  const t = raceTargets(), st = state.settings, r = state.settings.race;
+  const t = raceTargets(), tb = raceTargets(RACE_BEST), st = state.settings, r = state.settings.race;
   const set = (k, html) => { const el = $("tgt_" + k); if (el) el.innerHTML = html; };
-  set("ftp_bike", `<span>Target 5h30 <b class="num">${Math.round(t.ftp)} W</b></span>${st.ftp_bike > 0 ? gapPill(st.ftp_bike - t.ftp, v => Math.round(v) + " W", true) : ""}` +
+  set("ftp_bike", `<span>Target worst 5h30 <b class="num">${Math.round(t.ftp)} W</b></span>${st.ftp_bike > 0 ? gapPill(st.ftp_bike - t.ftp, v => Math.round(v) + " W", true) : ""}` +
+    `<span style="flex-basis:100%;height:0"></span><span>Target best 5h00 <b class="num">${Math.round(tb.ftp)} W</b></span>${st.ftp_bike > 0 ? gapPill(st.ftp_bike - tb.ftp, v => Math.round(v) + " W", true) : ""}` +
     (t.bikeProj ? `<span class="tgt-sub">Con ${st.ftp_bike} W: bici in ~${hm(t.bikeProj)} (obiettivo ${hm(r.bike_s)}) a NP ${Math.round(st.ftp_bike * BIKE_IF[1])} W</span>` : ""));
   set("lthr_bike", st.lthr_bike > 0 ? `<span>FC in gara <b class="num">${Math.round(st.lthr_bike*0.85)}–${Math.round(st.lthr_bike*0.91)} bpm</b></span><span class="tgt-sub">La soglia cardiaca cambia poco con l'allenamento: in gara conta restare all'85–91%.</span>` : "");
-  set("pace_run", `<span>Target 5h30 <b class="num">${hms(t.pace)}/km</b></span>${st.pace_run > 0 ? gapPill(st.pace_run - t.pace, v => Math.round(v) + " s/km", false) : ""}<span class="tgt-sub">Per correre la mezza a ${hms(t.racePace)}/km dopo la bici</span>`);
+  set("pace_run", `<span>Target worst 5h30 <b class="num">${hms(t.pace)}/km</b></span>${st.pace_run > 0 ? gapPill(st.pace_run - t.pace, v => Math.round(v) + " s/km", false) : ""}<span style="flex-basis:100%;height:0"></span><span>Target best 5h00 <b class="num">${hms(tb.pace)}/km</b></span>${st.pace_run > 0 ? gapPill(st.pace_run - tb.pace, v => Math.round(v) + " s/km", false) : ""}<span class="tgt-sub">Per correre la mezza a ${hms(t.racePace)}/km (worst) o ${hms(tb.racePace)}/km (best) dopo la bici</span>`);
   set("lthr_run", st.lthr_run > 0 ? `<span>FC in gara <b class="num">${Math.round(st.lthr_run*0.88)}–${Math.round(st.lthr_run*0.94)} bpm</b></span><span class="tgt-sub">Mezza dopo la bici: 88–94% della soglia.</span>` : "");
   set("cp_run", t.cp ? `<span>Target 5h30 <b class="num">~${Math.round(t.cp)} W</b></span>${gapPill(st.cp_run - t.cp, v => Math.round(v) + " W", true)}` : "");
   const how = $("tgtHow");
   if (how) how.innerHTML = `<p><b>Bici (${hm(r.bike_s)} sui 90 km):</b> parto dalla tua staffetta 2026 sullo stesso percorso, 2:50:42 a NP 170 W. Per ${hm(r.bike_s)} servono circa <b>${Math.round(t.np)} W di NP</b>. Per correre bene dopo, nel 70.3 si pedala all'80–85% dell'FTP, quindi FTP tra ${Math.round(t.ftpLo)} e ${Math.round(t.ftpHi)} W (target ${Math.round(t.ftp)} W all'82%). Vento e caldo del giorno possono spostare il risultato.</p>
     <p><b>Corsa (${hms(r.run_s, true)}, ${hms(t.racePace)}/km):</b> dopo 90 km di bici si corre in media l'8–12% più lenti del passo soglia, quindi serve un passo soglia tra ${hms(t.paceLo)} e ${hms(t.paceHi)}/km (target ${hms(t.pace)}). La CP target scala allo stesso modo.</p>
-    <p>I target si aggiornano se cambi i tempi nella sezione Obiettivo.</p>`;
+    <p><b>Target best 5h00</b> (scenario fisso: nuoto ${hm(RACE_BEST.swim_s)}, bici ${hm(RACE_BEST.bike_s)}, corsa ${hms(RACE_BEST.run_s, true)}, T1 4:00, T2 2:30): bici a circa <b>${Math.round(tb.np)} W di NP</b> → FTP ${Math.round(tb.ftp)} W all'82%; corsa a ${hms(tb.racePace)}/km → passo soglia ${hms(tb.pace)}/km. Stesso metodo del worst.</p>
+    <p>Il worst si aggiorna se cambi i tempi nella sezione Obiettivo; il best è fisso nel codice (<code>RACE_BEST</code>).</p>`;
 }
 
 
