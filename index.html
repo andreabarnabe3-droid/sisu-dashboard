@@ -1040,16 +1040,26 @@ function updateTargets() {
 // corsa dal passo soglia attuale × 1,10, transizioni come da obiettivo.
 function projectionNow() {
   const r = state.settings.race, st = state.settings, t = raceTargets();
+  // Nuoto: se il coach ha impostato un passo attuale (athlete_settings.swim_pace_now, s/100 m) vale quello;
+  // altrimenti media delle ultime 4 nuotate registrate.
+  const swimManual = Number(st.swim_pace_now) > 0 ? Number(st.swim_pace_now) : null;
   const swims = state.acts.filter(a => sportOf(a.st) === "swim" && a.m > 100 && a.s > 0).slice(-4);
-  if (!swims.length) return { ok: false, why: "Stima non disponibile: nessuna nuotata recente registrata." };
+  if (!swimManual && !swims.length) return { ok: false, why: "Stima non disponibile: nessuna nuotata recente registrata." };
   if (!t.bikeProj || !(st.pace_run > 0)) return { ok: false, why: "Stima non disponibile: inserisci FTP e passo soglia." };
-  const sm = swims.reduce((a, x) => a + x.m, 0), ss = swims.reduce((a, x) => a + x.s, 0);
-  const swimPace = ss / (sm / 100);
+  let swimPace, swimNote;
+  if (swimManual) {
+    swimPace = swimManual;
+    swimNote = `Nuoto ${hm(swimPace * DIST.swim / 100)} · ${hms(swimPace)}/100 m, stima del coach${st.swim_pace_date ? ` (${fmtDate(st.swim_pace_date)})` : ""}`;
+  } else {
+    const sm = swims.reduce((a, x) => a + x.m, 0), ss = swims.reduce((a, x) => a + x.s, 0);
+    swimPace = ss / (sm / 100);
+    const first = swims[0].d, last = swims[swims.length - 1].d;
+    swimNote = `Nuoto ${hm(swimPace * DIST.swim / 100)} · ${hms(swimPace)}/100 m, media di ${swims.length} nuotate (${fmtDate(first)}–${fmtDate(last)}, ${sm} m)`;
+  }
   const runPace = st.pace_run * RUN_F[1];
-  const first = swims[0].d, last = swims[swims.length - 1].d;
   const out = { ok: true, swim_s: swimPace * DIST.swim / 100, t1_s: r.t1_s, bike_s: t.bikeProj, t2_s: r.t2_s, run_s: runPace * DIST.run / 1000 };
   out.notes = [
-    ["var(--swim)", `Nuoto ${hm(out.swim_s)} · ${hms(swimPace)}/100 m, media di ${swims.length} nuotate (${fmtDate(first)}–${fmtDate(last)}, ${sm} m)`],
+    ["var(--swim)", swimNote],
     ["var(--bike)", `Bici ${hm(out.bike_s)} · FTP ${st.ftp_bike} W a NP ${Math.round(st.ftp_bike * BIKE_IF[1])} W`],
     ["var(--run)", `Corsa ${hm(out.run_s)} · ${hms(runPace)}/km dal passo soglia ${hms(st.pace_run)}`]
   ];
